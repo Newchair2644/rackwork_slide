@@ -133,10 +133,7 @@ pinion_phase = 180/pinion_teeth - disc_angle*gear_ratio;
 // screw holes: four round the carrier, two either side of the pinion
 fast_r = carrier_pocket_r + m3_clear_dia/2 + min_wall;
 screw_pos = [
-  [fast_r*cos(40),  fast_r*sin(40)],
-  [fast_r*cos(140), fast_r*sin(140)],
-  [fast_r*cos(220), fast_r*sin(220)],
-  [fast_r*cos(320), fast_r*sin(320)],
+  for (a = [40, 140, 220, 320]) [fast_r*cos(a), fast_r*sin(a)],
   [pinion_x, -(pinion_pocket_r + m3_clear_dia/2 + min_wall)],
   [pinion_x,  (pinion_pocket_r + m3_clear_dia/2 + min_wall)]
 ];
@@ -165,6 +162,38 @@ echo(str("radius used  ", carrier_pocket_r + min_wall, " of ", plate_z1));
 echo(str("layers       back ", back_t, " + front ", front_t, " = ", plate_t));
 
 
+// ---- helpers ----
+
+// plate: gate section plus wider tail
+module plate_outline_2d() {
+  union() {
+    translate([(plate_x0 + gate_line_x)/2, (plate_z0 + plate_z1)/2])
+      offset(r = corner_r) offset(delta = -corner_r)
+        square([gate_line_x - plate_x0, plate_z1 - plate_z0], center = true);
+    translate([(gate_line_x + plate_x1)/2, (plate_z0 + plate_z1)/2])
+      offset(r = tail_corner_r) offset(delta = -tail_corner_r)
+        square([plate_x1 - gate_line_x, tail_height], center = true);
+  }
+}
+
+// D-flat profile
+module shaft_profile_2d(clearance = 0) {
+  d    = shaft_diameter + 2*clearance;
+  flat = shaft_diameter/2 - shaft_flat_depth + clearance;
+  intersection() {
+    circle(d = d);
+    translate([-d, -d]) square([d + flat, 2*d]);
+  }
+}
+
+// D bore
+module shaft_bore(h, clearance = print_tolerance/2) {
+  translate([0,0,-0.01])
+    linear_extrude(height = h + 0.02)
+      offset(delta = clearance) shaft_profile_2d();
+}
+
+
 // ---- all parts ----
 
 // lamp side, prints back face down
@@ -172,14 +201,7 @@ module back_plate() {
   difference() {
     union() {
       // plate: gate section plus wider tail
-      linear_extrude(height = back_t) union() {
-        translate([(plate_x0 + gate_line_x)/2, (plate_z0 + plate_z1)/2])
-          offset(r = corner_r) offset(delta = -corner_r)
-            square([gate_line_x - plate_x0, plate_z1 - plate_z0], center = true);
-        translate([(gate_line_x + plate_x1)/2, (plate_z0 + plate_z1)/2])
-          offset(r = tail_corner_r) offset(delta = -tail_corner_r)
-            square([plate_x1 - gate_line_x, tail_height], center = true);
-      }
+      linear_extrude(height = back_t) plate_outline_2d();
       // rubbing track for the carrier
       translate([0, 0, plate_floor_t - 0.01]) difference() {
         cylinder(h = track_h, r = (disc_lip_r + carrier_root)/2 + track_w/2);
@@ -212,14 +234,7 @@ module back_plate() {
 module front_body() {
   difference() {
     // plate outline again
-    linear_extrude(height = front_t) union() {
-      translate([(plate_x0 + gate_line_x)/2, (plate_z0 + plate_z1)/2])
-        offset(r = corner_r) offset(delta = -corner_r)
-          square([gate_line_x - plate_x0, plate_z1 - plate_z0], center = true);
-      translate([(gate_line_x + plate_x1)/2, (plate_z0 + plate_z1)/2])
-        offset(r = tail_corner_r) offset(delta = -tail_corner_r)
-          square([plate_x1 - gate_line_x, tail_height], center = true);
-    }
+    linear_extrude(height = front_t) plate_outline_2d();
     // aperture + outer chamfer
     translate([0, 0, -0.01]) cylinder(h = front_t + 0.02, d = aperture_d);
     translate([0, 0, front_t - 0.9])
@@ -292,12 +307,7 @@ module pinion() {
               thickness = carrier_h, pressure_angle = pressure_angle,
               backlash = gear_backlash/2, profile_shift = 0, anchor = BOTTOM);
     // D bore
-    translate([0, 0, -0.01]) linear_extrude(height = carrier_h + 0.02)
-      offset(delta = print_tolerance/2) intersection() {
-        circle(d = shaft_diameter);
-        translate([-shaft_diameter, -shaft_diameter])
-          square([shaft_diameter + shaft_diameter/2 - shaft_flat_depth, 2*shaft_diameter]);
-      }
+    shaft_bore(carrier_h);
     // bore chamfers
     translate([0, 0, -0.01])
       cylinder(h = 0.5, d1 = shaft_diameter + 1.2, d2 = shaft_diameter);
@@ -309,11 +319,7 @@ module pinion() {
 // D-flat shaft, probably better to get a metal one instead
 module shaft() {
   difference() {
-    linear_extrude(height = shaft_len) intersection() {
-      circle(d = shaft_diameter);
-      translate([-shaft_diameter, -shaft_diameter])
-        square([shaft_diameter + shaft_diameter/2 - shaft_flat_depth, 2*shaft_diameter]);
-    }
+    linear_extrude(height = shaft_len) shaft_profile_2d();
     // end chamfers
     translate([0, 0, -0.01])
       cylinder(h = 0.7, d1 = shaft_diameter + 1.2, d2 = shaft_diameter - 0.4);
@@ -346,12 +352,7 @@ module crank() {
       }
     }
     // D bore
-    translate([0, 0, -0.01]) linear_extrude(height = crank_hub_thick + 0.1 + 0.02)
-      offset(delta = print_tolerance/2) intersection() {
-        circle(d = shaft_diameter);
-        translate([-shaft_diameter, -shaft_diameter])
-          square([shaft_diameter + shaft_diameter/2 - shaft_flat_depth, 2*shaft_diameter]);
-      }
+    shaft_bore(crank_hub_thick + 0.1);
     // top chamfer
     translate([0, 0, crank_hub_thick - 0.5])
       cylinder(h = 0.51, d1 = shaft_diameter, d2 = shaft_diameter + 1.2);
@@ -376,12 +377,7 @@ module knob() {
         translate([knob_dia/2 + knob_flute_dia/2 - knob_flute_cut, 0, -0.01])
           cylinder(h = knob_len - knob_dome + 0.02, d = knob_flute_dia);
     // D bore
-    translate([0, 0, -0.01]) linear_extrude(height = knob_bore_depth + 0.02)
-      offset(delta = print_tolerance/2) intersection() {
-        circle(d = shaft_diameter);
-        translate([-shaft_diameter, -shaft_diameter])
-          square([shaft_diameter + shaft_diameter/2 - shaft_flat_depth, 2*shaft_diameter]);
-      }
+    shaft_bore(knob_bore_depth);
     // bore chamfer
     translate([0, 0, -0.01])
       cylinder(h = 0.8, d1 = shaft_diameter + 1.6, d2 = shaft_diameter);
