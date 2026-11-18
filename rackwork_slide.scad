@@ -5,6 +5,7 @@
 include <BOSL2/std.scad>
 include <BOSL2/gears.scad>
 
+
 // part selector
 part = "exploded";
 
@@ -16,6 +17,7 @@ $fa = $preview ? 2 : 1;
 $fs = $preview ? 1 : 0.4;
 $gear_steps = $preview ? 16 : 24;
 
+
 // gate
 gate_thickness   = 17.20;
 gate_height      = 105.40;
@@ -24,12 +26,14 @@ axis_from_bottom = 54.500;
 gate_line_x      = 167.998 - 100.300;
 thickness_clear  = 0.20;
 
+
 // disc
 disc_diameter    = 81.00;
 disc_thickness   = 1.5875;
 disc_clearance   = 0.30;
 disc_axial_clear = 0.15;
 disc_lip         = 2.50;
+
 
 // gears
 gear_module       = 1.50;
@@ -39,6 +43,7 @@ pressure_angle    = 20;
 gear_backlash     = 0.12;
 gear_radial_clear = 0.40;
 
+
 // carrier and retainer
 lip_thickness       = 1.20;
 retainer_thick      = 1.60;
@@ -46,15 +51,19 @@ snap_bump           = 0.50;
 retainer_gap        = 6.00;
 carrier_axial_clear = 0.40;
 
+
 // plate
 plate_floor_t   = 2.70;
 min_wall        = 2.00;
 print_tolerance = 0.30;
 corner_r        = 4.00;
+
 track_w = 2.00;
 track_h = 0.40;
+
 tail_height   = 125.0;
 tail_corner_r = 6.00;
+
 
 // shaft, crank, knob
 shaft_diameter   = 5.00;
@@ -79,6 +88,7 @@ knob_flute_dia  = 6.0;
 knob_flute_cut  = 1.2;
 knob_dome       = 7.0;
 
+
 // fasteners/screws
 m3_clear_dia  = 3.40;
 m3_head_dia   = 6.20;
@@ -88,6 +98,7 @@ insert_depth  = 5.00;
 
 
 // all derived psrameters
+
 plate_t = gate_thickness - thickness_clear;
 
 disc_pocket_r = disc_diameter/2 + disc_clearance;
@@ -140,21 +151,27 @@ screw_pos = [
 
 
 // ---- some basic fit checks, not comprehensive ----
+
 assert(plate_t <= gate_thickness,
   str("Plate is ", plate_t, " thick, gate is ", gate_thickness, "."));
+
 assert(carrier_pocket_r + min_wall <= plate_z1 + 1e-6,
   str("Rotating assembly needs ", carrier_pocket_r + min_wall,
       " mm of radius but only ", plate_z1, " is available above the axis."));
+
 assert(carrier_root - disc_pocket_r >= min_wall - 1e-6,
   str("Carrier rim is only ", carrier_root - disc_pocket_r,
       " mm at the tooth root."));
+
 assert(pinion_x >= gate_line_x,
   str("Pinion shaft at ", pinion_x, " is inside the gate line at ",
       gate_line_x, "."));
+
 assert(aperture_d < disc_diameter,
   "Aperture must be smaller than the disc so the disc has a lip to sit on.");
 
-echo(str("plate        ", plate_x1 - plate_x0, " x ", gate_height, " x ", plate_t));
+echo(str("plate        ", plate_x1 - plate_x0, " x ", gate_height,
+         " x ", plate_t));
 echo(str("aperture     ", aperture_d, " (gate offers 84.00)"));
 echo(str("ratio        ", carrier_teeth, "/", pinion_teeth, " = ", gear_ratio));
 echo(str("centre dist  ", center_dist, ", shaft at x = ", pinion_x));
@@ -173,6 +190,28 @@ module plate_outline_2d() {
     translate([(gate_line_x + plate_x1)/2, (plate_z0 + plate_z1)/2])
       offset(r = tail_corner_r) offset(delta = -tail_corner_r)
         square([plate_x1 - gate_line_x, tail_height], center = true);
+  }
+}
+
+// hole with the chamfer
+module chamfered_hole(d, h, ch = 0.6) {
+  translate([0,0,-0.01]) cylinder(h = h + 0.02, d = d);
+  translate([0,0,-0.01]) cylinder(h = ch + 0.01, d1 = d + 2*ch, d2 = d);
+}
+
+// flat ring
+module ring(h, ir, orad) {
+  difference() {
+    cylinder(h = h, r = orad);
+    translate([0,0,-0.1]) cylinder(h = h + 0.2, r = ir);
+  }
+}
+
+// rubbing track for the carrier
+module bearing_track(r) {
+  difference() {
+    cylinder(h = track_h, r = r + track_w/2);
+    translate([0,0,-0.1]) cylinder(h = track_h + 0.3, r = r - track_w/2);
   }
 }
 
@@ -203,11 +242,8 @@ module back_plate() {
       // plate: gate section plus wider tail
       linear_extrude(height = back_t) plate_outline_2d();
       // rubbing track for the carrier
-      translate([0, 0, plate_floor_t - 0.01]) difference() {
-        cylinder(h = track_h, r = (disc_lip_r + carrier_root)/2 + track_w/2);
-        translate([0, 0, -0.1])
-          cylinder(h = track_h + 0.3, r = (disc_lip_r + carrier_root)/2 - track_w/2);
-      }
+      translate([0, 0, plate_floor_t - 0.01])
+        bearing_track((disc_lip_r + carrier_root)/2);
     }
     // carrier pocket
     translate([0, 0, plate_floor_t])
@@ -216,16 +252,13 @@ module back_plate() {
     translate([pinion_x, 0, plate_floor_t])
       cylinder(h = carrier_layer_h + 0.1, r = pinion_pocket_r);
     // aperture with the chamfer
-    translate([0, 0, -0.01]) cylinder(h = back_t + 0.02, d = aperture_d);
-    translate([0, 0, -0.01]) cylinder(h = 0.91, d1 = aperture_d + 1.8, d2 = aperture_d);
+    chamfered_hole(aperture_d, back_t, 0.9);
     // shaft hole + chamfer
-    translate([pinion_x, 0, -0.01]) cylinder(h = back_t + 0.02, d = shaft_bore_d);
-    translate([pinion_x, 0, -0.01]) cylinder(h = 0.41, d1 = shaft_bore_d + 0.8, d2 = shaft_bore_d);
+    translate([pinion_x, 0, 0]) chamfered_hole(shaft_bore_d, back_t, 0.4);
     // screw holes, chamfers, head countersinks
     for (p = screw_pos) translate([p[0], p[1], 0]) {
-      translate([0, 0, -0.01]) cylinder(h = back_t + 0.02, d = m3_clear_dia);
-      translate([0, 0, -0.01]) cylinder(h = 0.61, d1 = m3_clear_dia + 1.2, d2 = m3_clear_dia);
-      translate([0, 0, -0.01]) cylinder(h = m3_head_depth + 0.01, d = m3_head_dia);
+      chamfered_hole(m3_clear_dia, back_t);
+      translate([0,0,-0.01]) cylinder(h = m3_head_depth + 0.01, d = m3_head_dia);
     }
   }
 }
@@ -240,7 +273,8 @@ module front_body() {
     translate([0, 0, front_t - 0.9])
       cylinder(h = 0.91, d1 = aperture_d, d2 = aperture_d + 1.8);
     // shaft hole + outer chamfer
-    translate([pinion_x, 0, -0.01]) cylinder(h = front_t + 0.02, d = shaft_bore_d);
+    translate([pinion_x, 0, -0.01])
+      cylinder(h = front_t + 0.02, d = shaft_bore_d);
     translate([pinion_x, 0, front_t - 0.4])
       cylinder(h = 0.41, d1 = shaft_bore_d, d2 = shaft_bore_d + 0.8);
     // insert holes
@@ -253,19 +287,23 @@ module front_body() {
 module carrier() {
   difference() {
     spur_gear(mod = gear_module, teeth = carrier_teeth,
-              thickness = carrier_h, pressure_angle = pressure_angle,
-              backlash = gear_backlash/2, profile_shift = 0, anchor = BOTTOM);
+              thickness = carrier_h,
+              pressure_angle = pressure_angle,
+              backlash = gear_backlash/2,
+              profile_shift = 0,
+              anchor = BOTTOM);
     // through hole
-    translate([0, 0, -0.01]) cylinder(h = carrier_h + 0.02, r = disc_lip_r);
+    translate([0,0,-0.01]) cylinder(h = carrier_h + 0.02, r = disc_lip_r);
     // disc pocket
-    translate([0, 0, disc_z0]) cylinder(h = carrier_h, r = disc_pocket_r);
+    translate([0,0,disc_z0]) cylinder(h = carrier_h, r = disc_pocket_r);
     // retainer groove
-    translate([0, 0, groove_z0]) cylinder(h = groove_h, r = disc_pocket_r + snap_bump);
+    translate([0,0,groove_z0])
+      cylinder(h = groove_h, r = disc_pocket_r + snap_bump);
     // top lead-in
-    translate([0, 0, carrier_h - 0.5])
+    translate([0,0,carrier_h - 0.5])
       cylinder(h = 0.51, r1 = disc_pocket_r, r2 = disc_pocket_r + 0.5);
     // bottom chamfer
-    translate([0, 0, -0.01])
+    translate([0,0,-0.01])
       cylinder(h = 0.6, r1 = disc_lip_r + 0.6, r2 = disc_lip_r);
   }
 }
@@ -275,43 +313,46 @@ module disc_retainer() {
   difference() {
     union() {
       // flat ring
-      difference() {
-        cylinder(h = retainer_thick, r = retainer_od/2);
-        translate([0, 0, -0.1]) cylinder(h = retainer_thick + 0.2, r = retainer_id/2);
-      }
+      ring(retainer_thick, retainer_id/2, retainer_od/2);
       // snap bump
-      translate([0, 0, (retainer_thick - groove_h)/2 + 0.05]) difference() {
-        union() {
-          cylinder(h = groove_h - 0.1, r = retainer_od/2 + snap_bump - 0.1);
-          translate([0, 0, -snap_bump])
-            cylinder(h = snap_bump, r1 = retainer_od/2, r2 = retainer_od/2 + snap_bump - 0.1);
-          translate([0, 0, groove_h - 0.1])
-            cylinder(h = snap_bump, r1 = retainer_od/2 + snap_bump - 0.1, r2 = retainer_od/2);
+      translate([0, 0, (retainer_thick - groove_h)/2 + 0.05])
+        difference() {
+          union() {
+            cylinder(h = groove_h - 0.1, r = retainer_od/2 + snap_bump - 0.1);
+            translate([0,0,-snap_bump])
+              cylinder(h = snap_bump, r1 = retainer_od/2,
+                       r2 = retainer_od/2 + snap_bump - 0.1);
+            translate([0,0,groove_h - 0.1])
+              cylinder(h = snap_bump, r1 = retainer_od/2 + snap_bump - 0.1,
+                       r2 = retainer_od/2);
+          }
+          translate([0,0,-snap_bump - 0.1])
+            cylinder(h = groove_h + 2*snap_bump + 0.3, r = retainer_id/2);
         }
-        translate([0, 0, -snap_bump - 0.1])
-          cylinder(h = groove_h + 2*snap_bump + 0.3, r = retainer_id/2);
-      }
     }
     // gap
     translate([0, -retainer_gap/2, -0.1])
       cube([retainer_od, retainer_gap, retainer_thick + 0.2]);
     // pick notch opposite the gap
-    rotate([0, 0, 180]) translate([retainer_id/2 - 0.3, 0, retainer_thick/2])
-      rotate([0, 90, 0]) cylinder(h = 4, d = 2.6, center = true);
+    rotate([0,0,180]) translate([retainer_id/2 - 0.3, 0, retainer_thick/2])
+      rotate([0,90,0]) cylinder(h = 4, d = 2.6, center = true);
   }
 }
 
 module pinion() {
   difference() {
     spur_gear(mod = gear_module, teeth = pinion_teeth,
-              thickness = carrier_h, pressure_angle = pressure_angle,
-              backlash = gear_backlash/2, profile_shift = 0, anchor = BOTTOM);
+              thickness = carrier_h,
+              pressure_angle = pressure_angle,
+              backlash = gear_backlash/2,
+              profile_shift = 0,
+              anchor = BOTTOM);
     // D bore
     shaft_bore(carrier_h);
     // bore chamfers
-    translate([0, 0, -0.01])
+    translate([0,0,-0.01])
       cylinder(h = 0.5, d1 = shaft_diameter + 1.2, d2 = shaft_diameter);
-    translate([0, 0, carrier_h - 0.49])
+    translate([0,0,carrier_h - 0.49])
       cylinder(h = 0.5, d1 = shaft_diameter, d2 = shaft_diameter + 1.2);
   }
 }
@@ -321,9 +362,9 @@ module shaft() {
   difference() {
     linear_extrude(height = shaft_len) shaft_profile_2d();
     // end chamfers
-    translate([0, 0, -0.01])
+    translate([0,0,-0.01])
       cylinder(h = 0.7, d1 = shaft_diameter + 1.2, d2 = shaft_diameter - 0.4);
-    translate([0, 0, shaft_len - 0.69])
+    translate([0,0,shaft_len - 0.69])
       cylinder(h = 0.7, d1 = shaft_diameter - 0.4, d2 = shaft_diameter + 1.2);
   }
 }
@@ -343,10 +384,10 @@ module crank() {
       // handle with cap
       translate([crank_arm_length, 0, crank_arm_thick - 0.01]) {
         cylinder(h = crank_handle_len, d = crank_handle_dia);
-        translate([0, 0, crank_handle_len - 0.01])
+        translate([0,0,crank_handle_len - 0.01])
           cylinder(h = crank_handle_cap, d1 = crank_handle_dia,
                    d2 = crank_handle_dia + 2*crank_handle_cap);
-        translate([0, 0, crank_handle_len + crank_handle_cap - 0.01])
+        translate([0,0,crank_handle_len + crank_handle_cap - 0.01])
           cylinder(h = 0.9, d1 = crank_handle_dia + 2*crank_handle_cap,
                    d2 = crank_handle_dia);
       }
@@ -354,7 +395,7 @@ module crank() {
     // D bore
     shaft_bore(crank_hub_thick + 0.1);
     // top chamfer
-    translate([0, 0, crank_hub_thick - 0.5])
+    translate([0,0,crank_hub_thick - 0.5])
       cylinder(h = 0.51, d1 = shaft_diameter, d2 = shaft_diameter + 1.2);
     // pin hole
     translate([0, 0, crank_hub_thick - 2.8])
@@ -394,39 +435,37 @@ module disc_placeholder() { cylinder(h = disc_thickness, d = disc_diameter); }
 
 // e = 0 assembled, e > 0 exploded
 module place_assembly(e = 0) {
-  color("#8d99ae") translate([0, 0, -e]) back_plate();
-  color("#c89f5c") translate([0, 0, carrier_z]) rotate([0, 0, disc_angle]) carrier();
-  color("#bfe6f2", 0.35) translate([0, 0, carrier_z + disc_z0 + e*0.6])
-    rotate([0, 0, disc_angle]) disc_placeholder();
-  color("#d6d6d6") translate([0, 0, carrier_z + retainer_z0 + e*1.0])
-    rotate([0, 0, disc_angle]) disc_retainer();
-  color("#b5553a") translate([pinion_x, 0, carrier_z])
-    rotate([0, 0, pinion_phase]) pinion();
-  color("#4a4e69") translate([pinion_x, 0, -0.5 + e*0.4])
-    rotate([0, 0, pinion_phase]) shaft();
+  color("#8d99ae") translate([0,0,-e]) back_plate();
+  color("#c89f5c") translate([0,0,carrier_z]) zrot(disc_angle) carrier();
+  color("#bfe6f2", 0.35)
+    translate([0,0,carrier_z + disc_z0 + e*0.6])
+      zrot(disc_angle) disc_placeholder();
+  color("#d6d6d6")
+    translate([0,0,carrier_z + retainer_z0 + e*1.0])
+      zrot(disc_angle) disc_retainer();
+  color("#b5553a")
+    translate([pinion_x, 0, carrier_z]) zrot(pinion_phase) pinion();
+  color("#4a4e69")
+    translate([pinion_x, 0, -0.5 + e*0.4]) zrot(pinion_phase) shaft();
   color("#8d99ae") translate([0, 0, back_t + e*1.6]) front_body();
-  color("#2b2d42") translate([pinion_x, 0, plate_t + 0.5 + e*2.2])
-    rotate([0, 0, pinion_phase]) knob();
+  color("#2b2d42")
+    translate([pinion_x, 0, plate_t + 0.5 + e*2.2]) zrot(pinion_phase) knob();
 }
 
 module print_layout() {
   back_plate();
   translate([0, -(gate_height + layout_gap), front_t])
     rotate([180, 0, 0]) front_body();
-  translate([plate_x1 + layout_gap + carrier_tip, carrier_tip + layout_gap, 0])
-    carrier();
   translate([plate_x1 + layout_gap + carrier_tip,
-             -(retainer_od/2 + layout_gap + carrier_tip), 0])
-    disc_retainer();
+             carrier_tip + layout_gap, 0]) carrier();
+  translate([plate_x1 + layout_gap + carrier_tip,
+             -(retainer_od/2 + layout_gap + carrier_tip), 0]) disc_retainer();
   translate([plate_x1 + layout_gap + 2*carrier_tip + layout_gap + pinion_tip,
-             pinion_tip + layout_gap, 0])
-    pinion();
+             pinion_tip + layout_gap, 0]) pinion();
   translate([plate_x1 + layout_gap + 2*carrier_tip + layout_gap + pinion_tip,
-             -(pinion_tip + layout_gap + knob_dia), 0])
-    knob();
+             -(pinion_tip + layout_gap + knob_dia), 0]) knob();
   translate([plate_x1 + layout_gap + 2*carrier_tip + layout_gap
-             + 2*pinion_tip + layout_gap, pinion_tip + layout_gap, 0])
-    shaft();
+             + 2*pinion_tip + layout_gap, pinion_tip + layout_gap, 0]) shaft();
 }
 
 
