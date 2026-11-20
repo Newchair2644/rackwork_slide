@@ -7,7 +7,7 @@ include <BOSL2/gears.scad>
 
 
 // part selector
-part = "exploded";
+part = "assembly";
 
 explode_gap = 16;
 layout_gap  = 10;
@@ -38,7 +38,7 @@ disc_lip         = 2.50;
 // gears
 gear_module       = 1.50;
 carrier_teeth     = 60;
-pinion_teeth      = 31;
+pinion_teeth      = 56;    // each tooth moves the shaft out gear_module/2
 pressure_angle    = 20;
 gear_backlash     = 0.12;
 gear_radial_clear = 0.40;
@@ -143,10 +143,15 @@ pinion_phase = 180/pinion_teeth - disc_angle*gear_ratio;
 
 // screw holes: four round the carrier, two either side of the pinion
 fast_r = carrier_pocket_r + m3_clear_dia/2 + min_wall;
+
+// pinion screws don't fit above and below a big pinion, so swing them outboard
+pin_fast_r = pinion_pocket_r + m3_clear_dia/2 + min_wall;
+pin_fast_a = 55;           // degrees off vertical, towards +X
+
 screw_pos = [
   for (a = [40, 140, 220, 320]) [fast_r*cos(a), fast_r*sin(a)],
-  [pinion_x, -(pinion_pocket_r + m3_clear_dia/2 + min_wall)],
-  [pinion_x,  (pinion_pocket_r + m3_clear_dia/2 + min_wall)]
+  for (s = [-1, 1]) [pinion_x + pin_fast_r*sin(pin_fast_a),
+                     s*pin_fast_r*cos(pin_fast_a)]
 ];
 
 
@@ -170,11 +175,16 @@ assert(pinion_x >= gate_line_x,
 assert(aperture_d < disc_diameter,
   "Aperture must be smaller than the disc so the disc has a lip to sit on.");
 
+assert(pinion_pocket_r <= plate_z1,
+  str("Pinion pocket needs ", pinion_pocket_r,
+      " mm of radius but the top edge is only ", plate_z1, " from the axis."));
+
 echo(str("plate        ", plate_x1 - plate_x0, " x ", gate_height,
          " x ", plate_t));
 echo(str("aperture     ", aperture_d, " (gate offers 84.00)"));
 echo(str("ratio        ", carrier_teeth, "/", pinion_teeth, " = ", gear_ratio));
-echo(str("centre dist  ", center_dist, ", shaft at x = ", pinion_x));
+echo(str("centre dist  ", center_dist, ", shaft at x = ", pinion_x,
+         " (", pinion_x - gate_line_x, " past the gate line)"));
 echo(str("radius used  ", carrier_pocket_r + min_wall, " of ", plate_z1));
 echo(str("layers       back ", back_t, " + front ", front_t, " = ", plate_t));
 
@@ -403,7 +413,7 @@ module crank() {
   }
 }
 
-// compact knob, replaces the crank
+// compact knob
 module knob() {
   difference() {
     union() {
