@@ -61,9 +61,6 @@ corner_r        = 4.00;
 track_w = 2.00;
 track_h = 0.40;
 
-tail_height   = 125.0;
-tail_corner_r = 6.00;
-
 
 // shaft, crank, knob
 shaft_diameter   = 5.00;
@@ -191,16 +188,11 @@ echo(str("layers       back ", back_t, " + front ", front_t, " = ", plate_t));
 
 // ---- helpers ----
 
-// plate: gate section plus wider tail
+// plate: one rectangle at gate height so it slides right through, no stop
 module plate_outline_2d() {
-  union() {
-    translate([(plate_x0 + gate_line_x)/2, (plate_z0 + plate_z1)/2])
-      offset(r = corner_r) offset(delta = -corner_r)
-        square([gate_line_x - plate_x0, plate_z1 - plate_z0], center = true);
-    translate([(gate_line_x + plate_x1)/2, (plate_z0 + plate_z1)/2])
-      offset(r = tail_corner_r) offset(delta = -tail_corner_r)
-        square([plate_x1 - gate_line_x, tail_height], center = true);
-  }
+  translate([(plate_x0 + plate_x1)/2, (plate_z0 + plate_z1)/2])
+    offset(r = corner_r) offset(delta = -corner_r)
+      square([plate_x1 - plate_x0, plate_z1 - plate_z0], center = true);
 }
 
 // hole with the chamfer
@@ -249,7 +241,7 @@ module shaft_bore(h, clearance = print_tolerance/2) {
 module back_plate() {
   difference() {
     union() {
-      // plate: gate section plus wider tail
+      // plate
       linear_extrude(height = back_t) plate_outline_2d();
       // rubbing track for the carrier
       translate([0, 0, plate_floor_t - 0.01])
