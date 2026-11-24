@@ -19,7 +19,7 @@ $gear_steps = $preview ? 16 : 24;
 
 
 // gate
-gate_thickness   = 17.20;
+gate_thickness   = 14.00;   // under the 17.20 max, saving comes off the front body
 gate_height      = 105.40;
 axis_from_left   = 100.300;
 axis_from_bottom = 54.500;
@@ -53,7 +53,7 @@ carrier_axial_clear = 0.40;
 
 
 // plate
-plate_floor_t   = 2.70;
+plate_floor_t   = 2.20;
 min_wall        = 2.00;
 print_tolerance = 0.30;
 corner_r        = 4.00;
@@ -86,12 +86,12 @@ knob_flute_cut  = 1.2;
 knob_dome       = 7.0;
 
 
-// fasteners/screws
-m3_clear_dia  = 3.40;
-m3_head_dia   = 6.20;
-m3_head_depth = 3.20;
-insert_dia    = 4.20;
-insert_depth  = 5.00;
+// fasteners/screws (#4 wood screws straight into the plastic)
+screw_clear_dia = 3.60;
+screw_tap_dia   = 2.80;
+screw_tap_depth = 5.00;
+screw_cs_dia    = 6.00;
+screw_cs_angle  = 82;
 
 
 // all derived psrameters
@@ -133,16 +133,18 @@ plate_z0 = -axis_from_bottom;
 plate_z1 = gate_height - axis_from_bottom;
 plate_x1 = pinion_x + pinion_pocket_r + min_wall;
 
+screw_cs_depth = (screw_cs_dia - screw_clear_dia)/2 / tan(screw_cs_angle/2);
+
 shaft_bore_d = shaft_diameter + 2*shaft_clearance;
 shaft_len    = plate_t + shaft_proud + 1.0;
 
 pinion_phase = 180/pinion_teeth - disc_angle*gear_ratio;
 
 // screw holes: four round the carrier, two either side of the pinion
-fast_r = carrier_pocket_r + m3_clear_dia/2 + min_wall;
+fast_r = carrier_pocket_r + screw_clear_dia/2 + min_wall;
 
 // pinion screws don't fit above and below a big pinion, so swing them outboard
-pin_fast_r = pinion_pocket_r + m3_clear_dia/2 + min_wall;
+pin_fast_r = pinion_pocket_r + screw_clear_dia/2 + min_wall;
 pin_fast_a = 55;           // degrees off vertical, towards +X
 
 screw_pos = [
@@ -175,6 +177,11 @@ assert(aperture_d < disc_diameter,
 assert(pinion_pocket_r <= plate_z1,
   str("Pinion pocket needs ", pinion_pocket_r,
       " mm of radius but the top edge is only ", plate_z1, " from the axis."));
+
+assert(front_t >= screw_tap_depth + 1.0,
+  str("Front body is ", front_t, " thick, leaving only ",
+      front_t - screw_tap_depth, " mm behind a ", screw_tap_depth,
+      " mm tapped hole. Raise gate_thickness or shorten screw_tap_depth."));
 
 echo(str("plate        ", plate_x1 - plate_x0, " x ", gate_height,
          " x ", plate_t));
@@ -257,10 +264,12 @@ module back_plate() {
     chamfered_hole(aperture_d, back_t, 0.9);
     // shaft hole + chamfer
     translate([pinion_x, 0, 0]) chamfered_hole(shaft_bore_d, back_t, 0.4);
-    // screw holes, chamfers, head countersinks
+    // screw holes + countersinks
     for (p = screw_pos) translate([p[0], p[1], 0]) {
-      chamfered_hole(m3_clear_dia, back_t);
-      translate([0,0,-0.01]) cylinder(h = m3_head_depth + 0.01, d = m3_head_dia);
+      translate([0,0,-0.01]) cylinder(h = back_t + 0.02, d = screw_clear_dia);
+      translate([0,0,-0.01])
+        cylinder(h = screw_cs_depth + 0.01, d1 = screw_cs_dia,
+                 d2 = screw_clear_dia);
     }
   }
 }
@@ -279,9 +288,9 @@ module front_body() {
       cylinder(h = front_t + 0.02, d = shaft_bore_d);
     translate([pinion_x, 0, front_t - 0.4])
       cylinder(h = 0.41, d1 = shaft_bore_d, d2 = shaft_bore_d + 0.8);
-    // insert holes
+    // tap holes for the screws
     for (p = screw_pos) translate([p[0], p[1], -0.01])
-      cylinder(h = insert_depth + 0.01, d = insert_dia);
+      cylinder(h = screw_tap_depth + 0.01, d = screw_tap_dia);
   }
 }
 
@@ -488,6 +497,6 @@ else assert(false, str("Unknown part: ", part));
 
 // Some printing and assmebly Notes:
 // no need for supports
-// assembly needs inserts in front body, disc + circlip in carrier, carrier in
-// back plate, pinion on shaft, front body on with six M3. Snug only.
+// assembly needs disc + circlip in carrier, carrier in back plate, pinion on
+// shaft, front body on with six #4 wood screws. Snug only.
 // Use an strobed LED or print with heat resistant filament (ideally pbt??????)
