@@ -7,7 +7,7 @@ include <BOSL2/gears.scad>
 
 
 // part selector
-part = "assembly";
+part = "exploded";
 
 explode_gap = 16;
 layout_gap  = 10;
@@ -19,12 +19,12 @@ $gear_steps = $preview ? 16 : 24;
 
 
 // gate
-gate_thickness   = 14.00;   // under the 17.20 max, saving comes off the front body
+gate_thickness   = 17.20;   // measured max
+plate_thickness  = 13.80;   // what we build to, the rest is slop in the gate
 gate_height      = 105.40;
 axis_from_left   = 100.300;
 axis_from_bottom = 54.500;
 gate_line_x      = 167.998 - 100.300;
-thickness_clear  = 0.20;
 
 
 // disc
@@ -50,6 +50,18 @@ retainer_thick      = 1.60;
 snap_bump           = 0.50;
 retainer_gap        = 6.00;
 carrier_axial_clear = 0.40;
+
+
+// static background slide
+// plexi rectangle recessed into the front body's outer face. nothing covers it,
+// the gate wall holds it in, so the recess has to be deeper than the gate slop
+bg_width        = 102.30;
+bg_height       = 83.10;
+bg_thickness    = 1.60;
+bg_clearance    = 0.40;
+bg_recess_depth = 4.00;    // must be more than the gate slop
+bg_image_w      = 75.00;
+bg_image_h      = 70.00;
 
 
 // plate
@@ -96,7 +108,7 @@ screw_cs_angle  = 82;
 
 // all derived psrameters
 
-plate_t = gate_thickness - thickness_clear;
+plate_t = plate_thickness;
 
 disc_pocket_r = disc_diameter/2 + disc_clearance;
 disc_lip_r    = disc_diameter/2 - disc_lip;
@@ -147,8 +159,11 @@ fast_r = carrier_pocket_r + screw_clear_dia/2 + min_wall;
 pin_fast_r = pinion_pocket_r + screw_clear_dia/2 + min_wall;
 pin_fast_a = 55;           // degrees off vertical, towards +X
 
+// carrier screws swung towards vertical so they clear the background recess
+carrier_screw_a = [65, 115, 245, 295];
+
 screw_pos = [
-  for (a = [40, 140, 220, 320]) [fast_r*cos(a), fast_r*sin(a)],
+  for (a = carrier_screw_a) [fast_r*cos(a), fast_r*sin(a)],
   for (s = [-1, 1]) [pinion_x + pin_fast_r*sin(pin_fast_a),
                      s*pin_fast_r*cos(pin_fast_a)]
 ];
@@ -181,7 +196,23 @@ assert(pinion_pocket_r <= plate_z1,
 assert(front_t >= screw_tap_depth + 1.0,
   str("Front body is ", front_t, " thick, leaving only ",
       front_t - screw_tap_depth, " mm behind a ", screw_tap_depth,
-      " mm tapped hole. Raise gate_thickness or shorten screw_tap_depth."));
+      " mm tapped hole. Raise plate_thickness or shorten screw_tap_depth."));
+
+// background slide can't be allowed to lift out of its recess
+gate_slop = gate_thickness - plate_t;
+assert(bg_recess_depth > gate_slop,
+  str("Background recess is ", bg_recess_depth, " deep but the gate leaves ",
+      gate_slop, " mm of slop, so the slide could lift out. Deepen the recess ",
+      "or lower plate_thickness."));
+
+assert(front_t >= bg_recess_depth + min_wall,
+  str("Front body is ", front_t, " thick, leaving only ",
+      front_t - bg_recess_depth, " mm behind a ", bg_recess_depth,
+      " mm recess."));
+
+assert(bg_width/2 + bg_clearance < -plate_x0 &&
+       bg_height/2 + bg_clearance < min(-plate_z0, plate_z1),
+  "Background recess runs off the edge of the plate.");
 
 echo(str("plate        ", plate_x1 - plate_x0, " x ", gate_height,
          " x ", plate_t));
@@ -191,6 +222,8 @@ echo(str("centre dist  ", center_dist, ", shaft at x = ", pinion_x,
          " (", pinion_x - gate_line_x, " past the gate line)"));
 echo(str("radius used  ", carrier_pocket_r + min_wall, " of ", plate_z1));
 echo(str("layers       back ", back_t, " + front ", front_t, " = ", plate_t));
+echo(str("background   ", bg_width, " x ", bg_height, " x ", bg_thickness,
+         " in a ", bg_recess_depth, " recess (front), gate slop ", gate_slop));
 
 
 // ---- helpers ----
@@ -288,6 +321,11 @@ module front_body() {
       cylinder(h = front_t + 0.02, d = shaft_bore_d);
     translate([pinion_x, 0, front_t - 0.4])
       cylinder(h = 0.41, d1 = shaft_bore_d, d2 = shaft_bore_d + 0.8);
+    // background slide recess, in the outer face
+    translate([0, 0, front_t - bg_recess_depth])
+      linear_extrude(height = bg_recess_depth + 0.01)
+        square([bg_width + 2*bg_clearance, bg_height + 2*bg_clearance],
+               center = true);
     // tap holes for the screws
     for (p = screw_pos) translate([p[0], p[1], -0.01])
       cylinder(h = screw_tap_depth + 0.01, d = screw_tap_dia);
