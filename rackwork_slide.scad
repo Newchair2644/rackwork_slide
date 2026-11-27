@@ -48,7 +48,6 @@ gear_radial_clear = 0.40;
 lip_thickness       = 1.20;
 retainer_thick      = 1.60;
 snap_bump           = 0.50;
-retainer_gap        = 6.00;
 carrier_axial_clear = 0.40;
 
 
@@ -119,7 +118,7 @@ retainer_z0 = disc_z0 + disc_thickness + disc_axial_clear;
 carrier_h   = retainer_z0 + retainer_thick;
 groove_z0   = retainer_z0 + 0.45;
 groove_h    = retainer_thick - 0.90;
-retainer_od = 2*disc_pocket_r - print_tolerance;
+retainer_od = 2*disc_pocket_r - 0.10;   // snug in the bore so the bead stays in the groove
 retainer_id = 2*disc_lip_r;
 
 carrier_pr   = pitch_radius(mod = gear_module, teeth = carrier_teeth);
@@ -357,7 +356,7 @@ module carrier() {
   }
 }
 
-// the disc retainer has a small gap so we can more easily remove it
+// closed ring disc retainer, two pry notches to pop it out when changing the disc
 module disc_retainer() {
   difference() {
     union() {
@@ -379,12 +378,10 @@ module disc_retainer() {
             cylinder(h = groove_h + 2*snap_bump + 0.3, r = retainer_id/2);
         }
     }
-    // gap
-    translate([0, -retainer_gap/2, -0.1])
-      cube([retainer_od, retainer_gap, retainer_thick + 0.2]);
-    // pick notch opposite the gap
-    rotate([0,0,180]) translate([retainer_id/2 - 0.3, 0, retainer_thick/2])
-      rotate([0,90,0]) cylinder(h = 4, d = 2.6, center = true);
+    // two pry notches
+    for (a = [0, 180])
+      rotate([0, 0, a]) translate([retainer_id/2 - 0.3, 0, retainer_thick/2])
+        rotate([0, 90, 0]) cylinder(h = 4, d = 2.6, center = true);
   }
 }
 
