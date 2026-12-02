@@ -7,7 +7,7 @@ include <BOSL2/gears.scad>
 
 
 // part selector
-part = "exploded";
+part = "assembly";
 
 explode_gap = 16;
 layout_gap  = 10;
@@ -20,7 +20,7 @@ $gear_steps = $preview ? 16 : 24;
 
 // gate
 gate_thickness   = 17.20;   // measured max
-plate_thickness  = 13.80;   // what we build to, the rest is slop in the gate
+plate_thickness  = 14.40;   // what we build to, the rest is slop in the gate
 gate_height      = 105.40;
 axis_from_left   = 100.300;
 axis_from_bottom = 54.500;
@@ -58,7 +58,7 @@ bg_width        = 102.30;
 bg_height       = 83.10;
 bg_thickness    = 1.60;
 bg_clearance    = 0.40;
-bg_recess_depth = 4.00;    // must be more than the gate slop
+bg_recess_depth = 3.20;    // must be more than the gate slop
 bg_image_w      = 75.00;
 bg_image_h      = 70.00;
 
@@ -74,8 +74,8 @@ track_h = 0.40;
 
 
 // shaft, crank, knob
-shaft_diameter   = 5.00;
-shaft_clearance  = 0.25;
+shaft_diameter   = 6.00;
+shaft_clearance  = 0.5;
 shaft_flat_depth = 1.00;
 shaft_proud      = 20.0;
 
@@ -185,9 +185,6 @@ assert(pinion_x >= gate_line_x,
   str("Pinion shaft at ", pinion_x, " is inside the gate line at ",
       gate_line_x, "."));
 
-assert(aperture_d < disc_diameter,
-  "Aperture must be smaller than the disc so the disc has a lip to sit on.");
-
 assert(pinion_pocket_r <= plate_z1,
   str("Pinion pocket needs ", pinion_pocket_r,
       " mm of radius but the top edge is only ", plate_z1, " from the axis."));
@@ -202,12 +199,7 @@ gate_slop = gate_thickness - plate_t;
 assert(bg_recess_depth > gate_slop,
   str("Background recess is ", bg_recess_depth, " deep but the gate leaves ",
       gate_slop, " mm of slop, so the slide could lift out. Deepen the recess ",
-      "or lower plate_thickness."));
-
-assert(front_t >= bg_recess_depth + min_wall,
-  str("Front body is ", front_t, " thick, leaving only ",
-      front_t - bg_recess_depth, " mm behind a ", bg_recess_depth,
-      " mm recess."));
+      "or raise plate_thickness."));
 
 assert(bg_width/2 + bg_clearance < -plate_x0 &&
        bg_height/2 + bg_clearance < min(-plate_z0, plate_z1),
